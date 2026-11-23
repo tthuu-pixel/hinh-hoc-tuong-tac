@@ -92,9 +92,13 @@ KhungPhang.tao({
   },
   nhanXet: function (P, ts) {
     var q = xet(ts, P.O2[0]);
-    return '<div style="font-size:17px;color:#1D4ED8"><b>' + TEN[q.loai][0] + '</b></div>' + ghi(q) + GACH +
-      '<table style="width:100%;font-size:13.5px;border-collapse:collapse"><tr><th style="text-align:left">Vị trí</th><th>Điểm chung</th><th>Hệ thức</th></tr>' +
-      ['cat', 'txNgoai', 'txTrong', 'ngoai', 'dung'].map(function (k) { var t = TEN[k], on = k === q.loai || (k === 'dung' && q.loai === 'dongTam'); return '<tr style="' + (on ? 'background:#DBEAFE;font-weight:700' : '') + '"><td>' + t[0] + '</td><td style="text-align:center">' + t[2] + '</td><td style="text-align:center">' + t[1] + '</td></tr>'; }).join('') + '</table>';
+    // chữ trong khung nhận xét cùng cỡ với dòng tiêu đề (17px); bảng so sánh xếp mỗi vị trí một dòng để vừa cột hẹp
+    return '<div style="font-size:17px;line-height:1.55"><div style="color:#1D4ED8"><b>' + TEN[q.loai][0] + '</b></div>' + ghi(q) + GACH +
+      ['cat', 'txNgoai', 'txTrong', 'ngoai', 'dung'].map(function (k) {
+        var t = TEN[k], on = k === q.loai || (k === 'dung' && q.loai === 'dongTam');
+        return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px;padding:3px 6px;border-radius:6px;' + (on ? 'background:#DBEAFE;font-weight:700' : '') + '">' +
+          '<span>' + t[0] + ' <span style="color:#64748B">(' + t[2] + ' điểm chung)</span></span><span>' + t[1] + '</span></div>';
+      }).join('') + '</div>';
   },
   khungNhin: function (P, ts) { return [[-ts.R - 0.5, -ts.R - 0.8], [Math.max(ts.R, P.O2[0] + ts.r) + 0.5, ts.R + 1.2]]; },
 });

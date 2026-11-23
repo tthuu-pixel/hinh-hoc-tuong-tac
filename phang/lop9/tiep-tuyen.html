@@ -110,6 +110,60 @@ function kbThuoc(P) {
   })));
 }
 
+// ---------- Dụng cụ tìm tâm đường tròn: hai thanh thước trong suốt nối bằng chốt xoay A, giữa có thước đo góc ----------
+//   V: chốt xoay (đỉnh góc), ph: hướng tia phân giác (radian), mo: nửa góc mở, doMo: độ đậm
+var MO_DC = Math.PI / 6, DAI_DC = 6.2, MPG = '#C026D3';
+function veDungCuTam(g, V, ph, o) {
+  o = o || {}; var mo = o.doMo == null ? 1 : o.doMo; if (mo <= 0.01) return;
+  var X = g.X, Y = g.Y, a1 = ph - MO_DC, a2 = ph + MO_DC, rq = 2.4;
+  function huong(a, L) { return [V[0] + L * Math.cos(a), V[1] + L * Math.sin(a)]; }
+  function p(q) { return X(q).toFixed(1) + ',' + Y(q).toFixed(1); }
+  g.raw('<g opacity="' + mo.toFixed(3) + '" style="pointer-events:none">');
+  // thước đo góc trong suốt (hình quạt giữa hai thanh): vạch mỗi 5°, số 0 – 30 – 60, vạch phân giác 30° màu đỏ
+  var quat = [V]; for (var i = 0; i <= 30; i++) quat.push(huong(a1 + 2 * MO_DC * i / 30, rq));
+  g.raw('<polygon points="' + quat.map(p).join(' ') + '" fill="#FEF3C7" fill-opacity="0.75" stroke="#B45309" stroke-width="1.2"/>');
+  var vach = '';
+  for (var d = 0; d <= 60; d += 5) { var a = a1 + d * Math.PI / 180, L = d % 30 === 0 ? 0.36 : d % 10 === 0 ? 0.24 : 0.14; vach += 'M' + p(huong(a, rq)) + 'L' + p(huong(a, rq - L)); }
+  g.raw('<path d="' + vach + '" stroke="#92400E" stroke-width="1" fill="none"/>');
+  [0, 30, 60].forEach(function (d) { var q = huong(a1 + d * Math.PI / 180 + (d === 0 ? 0.07 : d === 60 ? -0.07 : 0.1), rq - 0.62); g.raw('<text x="' + X(q).toFixed(1) + '" y="' + Y(q).toFixed(1) + '" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="#92400E" style="font-family:var(--phong-chu,system-ui)">' + d + '°</text>'); });
+  g.raw('<line x1="' + X(V).toFixed(1) + '" y1="' + Y(V).toFixed(1) + '" x2="' + X(huong(ph, rq)).toFixed(1) + '" y2="' + Y(huong(ph, rq)).toFixed(1) + '" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="5 3"/>');
+  // hai thanh thước: mép trong nằm trên hai cạnh của góc, thân thước ở phía ngoài
+  g.thuocHaiLe(V, huong(a1, DAI_DC), { phia: huong(a1 - 0.5, 2), day: 30 });
+  g.thuocHaiLe(V, huong(a2, DAI_DC), { phia: huong(a2 + 0.5, 2), day: 30 });
+  // chốt xoay
+  g.raw('<circle cx="' + X(V).toFixed(1) + '" cy="' + Y(V).toFixed(1) + '" r="7" fill="#1E293B" stroke="#F8FAFC" stroke-width="2.5"/><circle cx="' + X(V).toFixed(1) + '" cy="' + Y(V).toFixed(1) + '" r="2.2" fill="#F8FAFC"/>');
+  g.raw('</g>');
+}
+// Kịch bản: đặt dụng cụ hai lần, mỗi lần kẻ tia phân giác; hai đường phân giác cắt nhau tại tâm
+function kbTam() {
+  var D = KhungPhang.dung, dV = R / Math.sin(MO_DC);   // chốt cách tâm 2R khi hai mép vừa chạm vành tròn (góc mở 60°)
+  var t1 = Math.PI, t2 = Math.PI / 2;   // vị trí chốt lần 1 (bên trái), lần 2 (phía trên)
+  function viTri(t, xa) { return [(dV + (xa || 0)) * Math.cos(t), (dV + (xa || 0)) * Math.sin(t)]; }
+  function dc(g, t, xa, mo) { veDungCuTam(g, viTri(t, xa), t + Math.PI, { doMo: mo }); }
+  function tiepDiem2(t) { var lech = Math.PI / 2 - MO_DC; return [diemDT(O0, R, t + lech), diemDT(O0, R, t - lech)]; }
+  function phanGiac(t) { var V = viTri(t), xa = H.cong(O0, [-(R + 0.9) * Math.cos(t), -(R + 0.9) * Math.sin(t)]); return [V, xa]; }
+  function veTiepDiem(g, t) { tiepDiem2(t).forEach(function (T) { g.diem(T, '', { r: 4.5, mau: '#1E6FE0' }); }); }
+  function kePG(g, t, e) { var q = phanGiac(t), B = H.cong(q[0], H.nhan(H.tru(q[1], q[0]), e)); g.doan(q[0], B, { mau: MPG, rong: 2.6, dut: '8 5' }); return B; }
+  return KhungPhang.kichBan([
+    { tg: 2.2, ghi: '<b>Dụng cụ tìm tâm:</b> hai thanh thước trong suốt nối với nhau bằng <b>chốt xoay $A$</b>, giữa hai thanh có <b>thước đo góc</b>. Mở hai thanh một góc, ví dụ $60^\\circ$: tia phân giác nằm ở vạch $30^\\circ$ (vạch đỏ).',
+      cu: function (g, e) { dc(g, t1, 2.2, Math.min(1, e * 1.6)); } },
+    { tg: 2, ghi: '<b>Bước 1.</b> Đẩy dụng cụ áp vào vành tròn cho tới khi <b>hai mép trong</b> của hai thanh cùng <b>chạm sát</b> đường tròn: hai mép lúc này là <b>hai tiếp tuyến</b> cắt nhau tại $A$.',
+      cu: function (g, e) { dc(g, t1, 2.2 * (1 - e), 1); if (e > 0.85) veTiepDiem(g, t1); } },
+    { tg: 2.4, ghi: '<b>Bước 2.</b> Giữ dụng cụ, kẻ đường thẳng theo <b>vạch $30^\\circ$</b> (tia phân giác của góc tạo bởi hai tiếp tuyến). Theo tính chất hai tiếp tuyến cắt nhau, đường này <b>đi qua tâm</b> đường tròn.',
+      ve: function (g, e) { kePG(g, t1, e); }, xong: function (g) { kePG(g, t1, 1); },
+      cu: function (g, e) { veTiepDiem(g, t1); dc(g, t1, 0, 1); g.but(kePG(g, t1, e)); } },
+    { tg: 2.6, ghi: '<b>Bước 3.</b> Nhấc dụng cụ, <b>đổi sang vị trí khác</b> (ví dụ phía trên) và lại áp hai mép trong sát vành tròn.',
+      cu: function (g, e) { var t = t1 + (t2 - t1) * e, xa = 1.6 * Math.sin(Math.PI * e); dc(g, t, xa, 1); if (e > 0.9) veTiepDiem(g, t2); } },
+    { tg: 2.4, ghi: '<b>Bước 4.</b> Kẻ thêm một đường theo vạch $30^\\circ$: đây là tia phân giác thứ hai, cũng <b>đi qua tâm</b>.',
+      ve: function (g, e) { kePG(g, t2, e); }, xong: function (g) { kePG(g, t2, 1); },
+      cu: function (g, e) { veTiepDiem(g, t2); dc(g, t2, 0, 1); g.but(kePG(g, t2, e)); } },
+    { tg: 1.6, ghi: '<b>Bước 5.</b> Nhấc dụng cụ ra: hai đường vừa kẻ <b>cắt nhau tại tâm $O$</b> của đường tròn.',
+      cu: function (g, e) { dc(g, t2, 1.8 * e, 1 - e); } },
+    { tg: 2.2, ghi: '<b>Kết quả:</b> hai đường phân giác cắt nhau tại tâm $O$. <b>Vì sao?</b> Hai mép dụng cụ là hai tiếp tuyến cắt nhau tại $A$ nên tia $AO$ là <b>tia phân giác</b> của góc tạo bởi hai tiếp tuyến (tính chất hai tiếp tuyến cắt nhau): tâm $O$ luôn nằm trên tia phân giác. Hai lần đặt cho hai tia phân giác, giao của chúng chính là tâm.',
+      ve: function (g, e) { g.diem(O0, 'O', { r: 3 + 4 * e, mau: '#DC2626', huong: [0.6, -1] }); }, xong: function (g) { g.diem(O0, 'O', { r: 6, mau: '#DC2626', huong: [0.6, -1] }); } },
+  ]);
+}
+
 KhungPhang.tao({
   ten: 'Tính chất hai tiếp tuyến cắt nhau',
   lop: 9,
@@ -135,11 +189,15 @@ KhungPhang.tao({
       thoiGian: function (P) { return kbVe(P).tong * 1000; }, ghiChu: function (P, ts, t) { return kbVe(P).ghi(t); } },
     { id: 'thuoc', nhan: 'Vẽ bằng thước thẳng', anDiem: true,
       thoiGian: function (P) { return kbThuoc(P).tong * 1000; }, ghiChu: function (P, ts, t) { return kbThuoc(P).ghi(t); } },
+    { id: 'tam', nhan: 'Dụng cụ tìm tâm đường tròn', anDiem: true,
+      vuaKhung: function () { return [[-R / Math.sin(MO_DC) - 2.6, -R - 1.3], [R + 1.6, R / Math.sin(MO_DC) + 0.6]]; },
+      thoiGian: function () { return kbTam().tong * 1000; }, ghiChu: function (P, ts, t) { return kbTam().ghi(t); } },
   ],
 
   ve: function (g, P) {
-    var q = tt(P.M), M = q.M, A = q.A, B = q.B, tv = g.hoat('ve'), tth = g.hoat('thuoc');
+    var q = tt(P.M), M = q.M, A = q.A, B = q.B, tv = g.hoat('ve'), tth = g.hoat('thuoc'), tTam = g.hoat('tam');
     g.duongTron(O0, R, { to: '#93C5FD', doMoTo: 0.2, rong: 2.8 });
+    if (tTam !== null) { kbTam().ve(g, tTam); return; }   // tâm chưa biết: chỉ hiện khi tìm ra
     if (tv !== null) { kbVe(P).ve(g, tv); g.diem(O0, 'O', { r: 4, huong: [-0.4, 1] }); return; }
     if (tth !== null) { kbThuoc(P).ve(g, tth); g.diem(O0, 'O', { r: 4, huong: [-0.4, 1] }); return; }
     g.doan(M, keo(M, A, 1.2), { mau: MT, rong: 3 }); g.doan(M, keo(M, B, 1.2), { mau: MT, rong: 3 });

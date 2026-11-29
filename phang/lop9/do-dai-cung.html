@@ -37,83 +37,315 @@ function vanh(g, R, r, o) {   // hình vành khuyên (tô chẵn-lẻ)
   function vong(rr) { var s = ''; for (var i = 0; i <= 96; i++) { var p = diemDT(O0, rr, 2 * Math.PI * i / 96); s += (i ? 'L' : 'M') + g.X(p).toFixed(1) + ' ' + g.Y(p).toFixed(1) + ' '; } return s + 'Z '; }
   g.raw('<path d="' + vong(R) + vong(r) + '" fill="' + o.to + '" fill-opacity="' + o.doMo + '" fill-rule="evenodd" stroke="none"/>');
 }
-function laChe(c) { return function (P, ts) { return ts.che === c; }; }
+function laChe() { var ds = [].slice.call(arguments); return function (P, ts) { return ds.indexOf(ts.che) >= 0; }; }
+var PI = Math.PI;
+function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a || 1; }
+function phanSo(p, q) { var g = gcd(p, q); p /= g; q /= g; return q === 1 ? String(p) : '\\dfrac{' + p + '}{' + q + '}'; }
+function piTex(p, q) { var g = gcd(p, q); p /= g; q /= g; if (q === 1) return (p === 1 ? '' : p) + '\\pi'; return '\\dfrac{' + (p === 1 ? '' : p) + '\\pi}{' + q + '}'; }
+// Một lát quạt (đỉnh, cung) đặt tại điểm T, quay góc b; lát có bán kính R, góc mở a (lát hướng lên khi b = 0)
+function latQuat(T, b, R, a, n) { var ds = [T]; for (var i = 0; i <= (n || 10); i++) { var f = PI / 2 - a / 2 + a * i / (n || 10); ds.push(H.cong(T, H.xoay([R * Math.cos(f), R * Math.sin(f)], [0, 0], b))); } return ds; }
+function noiSuy(a, b, e) { return a + (b - a) * e; }
+function gocGan(a, b) { var d = b - a; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; return d; }
+
+// ---------- bánh xe lăn ----------
+var R_BX = 1;   // bán kính vẽ của bánh xe (sơ đồ)
+// ---------- đồng hồ ----------
+var R_DH = 3, KIM_PHUT = 2.6, KIM_GIO = 1.7;
+function huongDH(doQuay) { return PI / 2 - doQuay * PI / 180; }   // góc toán học của kim quay doQuay° từ số 12 theo chiều kim đồng hồ
+function chuGio(phut) { var g = Math.floor(phut / 60), p = Math.round(phut % 60); return g + ' giờ' + (p ? ' ' + p + ' phút' : ''); }
+// ---------- phi tiêu ----------
+var VONG_BIA = [[10, 0, 5], [9, 5, 10], [8, 10, 15], [7, 15, 20], [6, 20, 30]], MAU_BIA = ['#FDE047', '#F97316', '#1E3A8A', '#2563EB', '#93C5FD'];
+var phiTieu = [];
+function nem(soLan) { for (var k = 0; k < soLan; k++) { var x, y; do { x = Math.random() * 2 - 1; y = Math.random() * 2 - 1; } while (x * x + y * y > 1); phiTieu.push([x * 30, y * 30]); } if (phiTieu.length > 5000) phiTieu = phiTieu.slice(-5000); }
+function trongVong(p, v) { var d = Math.hypot(p[0], p[1]), b = VONG_BIA.filter(function (x) { return x[0] === v; })[0]; return d >= b[1] && d < b[2]; }
+// ---------- bài toán ngược ----------
+var bai = null;
+function deMoi(dang) {
+  var chon = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+  for (var lan = 0; lan < 200; lan++) {
+    var R = chon([3, 4, 5, 6, 8, 9, 10, 12, 15]), n = chon([30, 36, 40, 45, 60, 72, 75, 80, 90, 108, 120, 135, 144, 150, 160]);
+    if (dang === 'timN' && (R * n) % 12 === 0) return (bai = { dang: dang, R: R, n: n });
+    if (dang === 'timR' && (R * R * n) % 24 === 0) return (bai = { dang: dang, R: R, n: n });
+    if (dang === 'timRC') return (bai = { dang: dang, R: R, n: n });
+  }
+  return (bai = { dang: dang, R: 6, n: 60 });
+}
+function deTex(b) {
+  if (b.dang === 'timN') return 'Trên đường tròn bán kính $R = ' + b.R + '$ cm, một cung có độ dài $l = ' + piTex(b.R * b.n, 180) + '$ cm. Tính số đo $n$ của cung đó.';
+  if (b.dang === 'timR') return 'Một hình quạt tròn ứng với cung $' + b.n + '^\\circ$ có diện tích $S = ' + piTex(b.R * b.R * b.n, 360) + '$ cm$^2$. Tính bán kính $R$.';
+  return 'Một đường tròn có chu vi $C = ' + piTex(2 * b.R, 1) + '$ cm. Tính bán kính $R$ và diện tích hình quạt ứng với cung $' + b.n + '^\\circ$.';
+}
+function giaiTex(b) {
+  if (b.dang === 'timN') return 'Từ $l = \\dfrac{n}{180}\\pi R$ suy ra $n = \\dfrac{180\\,l}{\\pi R} = \\dfrac{180 \\cdot ' + piTex(b.R * b.n, 180) + '}{\\pi \\cdot ' + b.R + '} = \\mathbf{' + b.n + '^\\circ}$.';
+  if (b.dang === 'timR') return 'Từ $S = \\dfrac{n}{360}\\pi R^2$ suy ra $R^2 = \\dfrac{360\\,S}{\\pi n} = \\dfrac{360 \\cdot ' + piTex(b.R * b.R * b.n, 360) + '}{\\pi \\cdot ' + b.n + '} = ' + b.R * b.R + '$, nên $R = \\mathbf{' + b.R + '}$ cm.';
+  return 'Từ $C = 2\\pi R$ suy ra $R = \\dfrac{C}{2\\pi} = \\mathbf{' + b.R + '}$ cm. Diện tích hình quạt: $S_q = \\dfrac{' + b.n + '}{360}\\pi \\cdot ' + b.R + '^2 = \\mathbf{' + piTex(b.R * b.R * b.n, 360) + '}$ cm$^2$ $\\approx ' + soL(PI * b.R * b.R * b.n / 360) + '$ cm$^2$.';
+}
+deMoi('timN');
+
+// nút làm nổi bật tự bật khi chuyển sang từng nội dung
+var SANG_MD = { tron: ['hinhTron'], cung: ['cung'], quat: ['quat'], vanh: ['vanh'], quatKhuyen: ['quatKh'], dongHo: ['kimPhut', 'kimGio'], phiTieu: ['vongBia'] };
+var CHE = [['tron', 'Hình tròn'], ['cung', 'Độ dài cung'], ['banhXe', 'Bánh xe lăn'], ['quat', 'Hình quạt'], ['bieuDo', 'Biểu đồ quạt'], ['dongHo', 'Đồng hồ'],
+  ['vanh', 'Vành khuyên'], ['quatKhuyen', 'Quạt khuyên'], ['phiTieu', 'Ném phi tiêu'], ['nguoc', 'Bài toán ngược']];
 
 KhungPhang.tao({
   ten: 'Độ dài cung – Hình quạt – Vành khuyên',
   lop: 9,
   diem: {},
-  luaChon: [{ khoa: 'che', gt: 'cung', nhan: 'Nội dung', vuaKhung: true, ds: [{ gt: 'cung', nhan: 'Độ dài cung' }, { gt: 'quat', nhan: 'Hình quạt' }, { gt: 'vanh', nhan: 'Hình vành khuyên' }] }],
+  luaChon: [
+    { khoa: 'che', gt: 'cung', nhan: 'Nội dung', vuaKhung: true, ds: CHE.map(function (c) { return { gt: c[0], nhan: c[1] }; }),
+      khiDoi: function (gt, P, ts, api) { if (api) api.datSang(SANG_MD[gt] || []); } },
+    { khoa: 'dang', gt: 'timN', nhan: 'Dạng bài', hien: laChe('nguoc'), ds: [{ gt: 'timN', nhan: 'Biết l, R → tìm n' }, { gt: 'timR', nhan: 'Biết S, n → tìm R' }, { gt: 'timRC', nhan: 'Biết C → tìm R, S' }],
+      khiDoi: function (gt, P, ts, api) { deMoi(gt); if (api) api.tatSang(); } },
+  ],
   thamSo: [
-    { khoa: 'R', nhan: 'Bán kính R', min: 1, max: 5, buoc: 0.5, gt: 3, donVi: 'cm', vuaKhung: true },
-    { khoa: 'n', nhan: 'Số đo cung n', min: 10, max: 360, buoc: 5, gt: 120, hienThi: function (ts) { return so(ts.n, 0) + '°'; }, hien: function (P, ts) { return ts.che !== 'vanh'; } },
-    { khoa: 'r', nhan: 'Bán kính r (đường tròn nhỏ)', min: 0.5, max: 4.5, buoc: 0.5, gt: 1.5, donVi: 'cm', hien: laChe('vanh') },
+    { khoa: 'R', nhan: 'Bán kính R', min: 1, max: 5, buoc: 0.5, gt: 3, donVi: 'cm', vuaKhung: true, hien: laChe('tron', 'cung', 'quat', 'vanh', 'quatKhuyen') },
+    { khoa: 'n', nhan: 'Số đo cung n', min: 10, max: 360, buoc: 5, gt: 120, hienThi: function (ts) { return so(ts.n, 0) + '°'; }, hien: laChe('cung', 'quat', 'quatKhuyen') },
+    { khoa: 'r', nhan: 'Bán kính r (đường tròn nhỏ)', min: 0.5, max: 4.5, buoc: 0.5, gt: 1.5, donVi: 'cm', hien: laChe('vanh', 'quatKhuyen') },
+    { khoa: 'd', nhan: 'Đường kính bánh xe d', min: 300, max: 800, buoc: 10, gt: 650, donVi: 'mm', hien: laChe('banhXe') },
+    { khoa: 'vong', nhan: 'Số vòng bánh xe lăn', min: 0.5, max: 5, buoc: 0.1, gt: 3.3, hienThi: function (ts) { return soL(ts.vong, 1) + ' vòng'; }, vuaKhung: true, hien: laChe('banhXe') },
+    { khoa: 'pt', nhan: 'Tỉ lệ phần trăm', min: 5, max: 100, buoc: 5, gt: 40, hienThi: function (ts) { return so(ts.pt, 0) + '%'; }, hien: laChe('bieuDo') },
+    { khoa: 'phut', nhan: 'Thời gian kể từ 12 giờ', min: 0, max: 720, buoc: 5, gt: 240, hienThi: function (ts) { return chuGio(ts.phut); }, hien: laChe('dongHo') },
+    { khoa: 'lp', nhan: 'Độ dài kim phút', min: 4, max: 15, buoc: 1, gt: 10, donVi: 'cm', hien: laChe('dongHo') },
+    { khoa: 'lg', nhan: 'Độ dài kim giờ', min: 3, max: 12, buoc: 1, gt: 6, donVi: 'cm', hien: laChe('dongHo') },
+    { khoa: 'vt', nhan: 'Vòng điểm cần xét', min: 6, max: 10, buoc: 1, gt: 8, hienThi: function (ts) { return 'vòng ' + ts.vt; }, hien: laChe('phiTieu') },
+  ],
+  tieuDeNutPhu: 'Thao tác',
+  nutPhu: [
+    { nhan: 'Ném 1 phi tiêu', hien: laChe('phiTieu'), bam: function () { nem(1); } },
+    { nhan: 'Ném 10 phi tiêu', hien: laChe('phiTieu'), bam: function () { nem(10); } },
+    { nhan: 'Ném 100 phi tiêu', hien: laChe('phiTieu'), bam: function () { nem(100); } },
+    { nhan: 'Gỡ hết phi tiêu', hien: laChe('phiTieu'), bam: function () { phiTieu = []; } },
+    { nhan: 'Đề mới', hien: laChe('nguoc'), bam: function (P, ts, api) { deMoi(ts.dang); api.tatSang(); } },
   ],
   batDau: ['cung'],
 
   lamSang: [
-    { id: 'cung', nhan: 'Cung n°', mau: MC, hien: laChe('cung'), ghiChu: function (P, ts) { return 'Độ dài cung $n^\\circ$ của đường tròn bán kính $R$: <b>$l = \\dfrac{\\pi R n}{180}$</b> $= \\dfrac{\\pi \\cdot ' + soL(ts.R) + ' \\cdot ' + soL(ts.n, 0) + '}{180} \\approx ' + soL(Math.PI * ts.R * ts.n / 180) + '$ <b>cm</b>.'; } },
-    { id: 'chuVi', nhan: 'Cả đường tròn', mau: '#1D4ED8', hien: laChe('cung'), ghiChu: function (P, ts) { return 'Độ dài đường tròn (chu vi): <b>$C = 2\\pi R$</b> $\\approx ' + soL(2 * Math.PI * ts.R) + '$ cm ứng với $360^\\circ$; mỗi $1^\\circ$ ứng với $\\dfrac{2\\pi R}{360} = \\dfrac{\\pi R}{180}$.'; } },
-    { id: 'quat', nhan: 'Hình quạt n°', mau: MQ, hien: laChe('quat'), ghiChu: function (P, ts) { return 'Diện tích hình quạt tròn bán kính $R$, cung $n^\\circ$: <b>$S = \\dfrac{\\pi R^2 n}{360} \\approx ' + soL(Math.PI * ts.R * ts.R * ts.n / 360) + '\\text{ cm}^2$</b> (hay $S = \\dfrac{l \\cdot R}{2}$).'; } },
-    { id: 'hinhTron', nhan: 'Cả hình tròn', mau: '#475569', hien: laChe('quat'), ghiChu: function (P, ts) { return 'Diện tích hình tròn <b>$S = \\pi R^2$</b> $\\approx ' + soL(Math.PI * ts.R * ts.R) + '\\text{ cm}^2$ ứng với $360^\\circ$. Hình quạt $' + soL(ts.n, 0) + '^\\circ$ chiếm $\\dfrac{' + soL(ts.n, 0) + '}{360}$ hình tròn.'; } },
-    { id: 'vanh', nhan: 'Hình vành khuyên', mau: MV, hien: laChe('vanh'), ghiChu: function (P, ts) { var r = Math.min(ts.r, ts.R - 0.5); return 'Hình vành khuyên là phần nằm giữa hai đường tròn đồng tâm: <b>$S = \\pi(R^2 - r^2)$</b> $= \\pi(' + soL(ts.R) + '^2 - ' + soL(r) + '^2) \\approx ' + soL(Math.PI * (ts.R * ts.R - r * r)) + '\\text{ cm}^2$.'; } },
+    { id: 'chuVi', nhan: 'Cả đường tròn (chu vi)', mau: '#1D4ED8', hien: laChe('tron', 'cung'), ghiChu: function (P, ts) { return 'Độ dài đường tròn (chu vi): <b>$C = 2\\pi R = \\pi d$</b> $\\approx ' + soL(2 * PI * ts.R) + '$ cm ứng với $360^\\circ$; mỗi $1^\\circ$ ứng với $\\dfrac{2\\pi R}{360} = \\dfrac{\\pi R}{180}$.'; } },
+    { id: 'hinhTron', nhan: 'Cả hình tròn', mau: '#475569', hien: laChe('tron', 'quat'), ghiChu: function (P, ts) { return 'Diện tích hình tròn <b>$S = \\pi R^2$</b> $\\approx ' + soL(PI * ts.R * ts.R) + '\\text{ cm}^2$ ứng với $360^\\circ$.' + (ts.che === 'quat' ? ' Hình quạt $' + soL(ts.n, 0) + '^\\circ$ chiếm $\\dfrac{' + soL(ts.n, 0) + '}{360}$ hình tròn.' : ''); } },
+    { id: 'cung', nhan: 'Cung n°', mau: MC, hien: laChe('cung'), ghiChu: function (P, ts) { return 'Độ dài cung $n^\\circ$ của đường tròn bán kính $R$: <b>$l = \\dfrac{\\pi R n}{180}$</b> $= \\dfrac{\\pi \\cdot ' + soL(ts.R) + ' \\cdot ' + soL(ts.n, 0) + '}{180} \\approx ' + soL(PI * ts.R * ts.n / 180) + '$ <b>cm</b>.'; } },
+    { id: 'quat', nhan: 'Hình quạt n°', mau: MQ, hien: laChe('quat'), ghiChu: function (P, ts) { return 'Diện tích hình quạt tròn bán kính $R$, cung $n^\\circ$: <b>$S = \\dfrac{\\pi R^2 n}{360} \\approx ' + soL(PI * ts.R * ts.R * ts.n / 360) + '\\text{ cm}^2$</b> (hay $S = \\dfrac{l \\cdot R}{2}$).'; } },
+    { id: 'vanh', nhan: 'Hình vành khuyên', mau: MV, hien: laChe('vanh'), ghiChu: function (P, ts) { var r = Math.min(ts.r, ts.R - 0.5); return 'Hình vành khuyên là phần nằm giữa hai đường tròn đồng tâm: <b>$S = \\pi(R^2 - r^2)$</b> $= \\pi(' + soL(ts.R) + '^2 - ' + soL(r) + '^2) \\approx ' + soL(PI * (ts.R * ts.R - r * r)) + '\\text{ cm}^2$.'; } },
+    { id: 'quatKh', nhan: 'Quạt khuyên', mau: '#7C3AED', hien: laChe('quatKhuyen'), ghiChu: function (P, ts) { var r = Math.min(ts.r, ts.R - 0.5); return 'Phần giữa hai cung đồng tâm và hai bán kính = <b>quạt lớn − quạt nhỏ</b>: $S = \\dfrac{n}{360}\\pi(R^2 - r^2) \\approx ' + soL(ts.n / 360 * PI * (ts.R * ts.R - r * r)) + '\\text{ cm}^2$. Ví dụ: phần kính cần gạt nước lau được, phần giấy của quạt giấy.'; } },
+    { id: 'kimPhut', nhan: 'Đường đi kim phút', mau: MC, hien: laChe('dongHo'), ghiChu: function (P, ts) { var g = ts.phut * 6; return 'Kim phút quay $6^\\circ$ mỗi phút: sau ' + chuGio(ts.phut) + ' quay $' + soL(g, 0) + '^\\circ$' + (g >= 360 ? ' (' + soL(g / 360, 2) + ' vòng)' : '') + '. Đầu kim vạch cung dài $\\dfrac{' + soL(g, 0) + '}{180}\\pi \\cdot ' + ts.lp + ' \\approx ' + soL(g / 180 * PI * ts.lp) + '$ cm.'; } },
+    { id: 'kimGio', nhan: 'Phần kim giờ quét', mau: MQ, hien: laChe('dongHo'), ghiChu: function (P, ts) { var g = ts.phut * 0.5; return 'Kim giờ quay $30^\\circ$ mỗi giờ ($0{,}5^\\circ$ mỗi phút): quay $' + soL(g, 1) + '^\\circ$, quét hình quạt diện tích $\\dfrac{' + soL(g, 1) + '}{360}\\pi \\cdot ' + ts.lg + '^2 \\approx ' + soL(g / 360 * PI * ts.lg * ts.lg) + '$ cm$^2$; đầu kim vạch cung dài $\\approx ' + soL(g / 180 * PI * ts.lg) + '$ cm.'; } },
+    { id: 'vongBia', nhan: 'Vòng đang xét', mau: '#16A34A', hien: laChe('phiTieu'), ghiChu: function (P, ts) { var b = VONG_BIA.filter(function (x) { return x[0] === ts.vt; })[0]; return 'Vòng ' + ts.vt + ' là hình vành khuyên giữa hai đường tròn bán kính $' + b[1] + '$ và $' + b[2] + '$ cm (vòng 10 là hình tròn bán kính 5 cm): xác suất trúng $= \\dfrac{\\pi(' + b[2] + '^2 - ' + b[1] + '^2)}{\\pi \\cdot 30^2} = ' + phanSo(b[2] * b[2] - b[1] * b[1], 900) + ' \\approx ' + soL((b[2] * b[2] - b[1] * b[1]) / 900, 3) + '$.'; } },
+    { id: 'dapAn', nhan: 'Xem lời giải', mau: '#16A34A', hien: laChe('nguoc'), ghiChu: function () { return giaiTex(bai); } },
   ],
   hoatHinh: [
+    { id: 'chuNhat', nhan: 'Cắt múi, xếp thành hình chữ nhật', thoiGian: 7000, hien: laChe('tron'),
+      ghiChu: function (P, ts, t) { return t < 0.15 ? 'Cắt hình tròn thành 16 múi bằng nhau…' : t < 1 ? 'Xếp các múi xen kẽ úp – ngửa…' : 'Được hình gần như hình chữ nhật: chiều dài bằng nửa chu vi $\\pi R$, chiều rộng $R$. Nên <b>$S = \\pi R \\cdot R = \\pi R^2$</b>.'; } },
+    { id: 'motDo', nhan: 'Từ cung 1° đến cung n°', thoiGian: 8000, hien: laChe('cung'),
+      ghiChu: function (P, ts, t) { if (t < 0.3) return 'Chia đường tròn thành $360$ cung $1^\\circ$ bằng nhau: mỗi cung $1^\\circ$ dài <b>$\\dfrac{2\\pi R}{360} = \\dfrac{\\pi R}{180}$</b> $\\approx ' + soL(PI * ts.R / 180, 3) + '$ cm.'; var k = Math.round(ts.n * H.em(H.doan(t, 0.3, 0.95))); return 'Cung $' + k + '^\\circ$ gồm $' + k + '$ cung $1^\\circ$: dài $' + k + ' \\cdot \\dfrac{\\pi R}{180} \\approx ' + soL(k * PI * ts.R / 180) + '$ cm.' + (t >= 1 ? ' Vậy <b>$l = \\dfrac{\\pi R n}{180}$</b>.' : ''); } },
     { id: 'duoi', nhan: 'Duỗi thẳng cung', thoiGian: 5000, hien: laChe('cung'),
-      ghiChu: function (P, ts, t) { var l = Math.PI * ts.R * ts.n / 180; return t < 1 ? 'Duỗi cung thành một đoạn thẳng…' : 'Đoạn thẳng thu được dài đúng bằng độ dài cung: <b>$l \\approx ' + soL(l) + '$ cm</b>.'; } },
+      ghiChu: function (P, ts, t) { var l = PI * ts.R * ts.n / 180; return t < 1 ? 'Duỗi cung thành một đoạn thẳng…' : 'Đoạn thẳng thu được dài đúng bằng độ dài cung: <b>$l \\approx ' + soL(l) + '$ cm</b>.'; } },
+    { id: 'lan', nhan: 'Cho bánh xe lăn', thoiGian: function (P, ts) { return 2500 + ts.vong * 1800; }, hien: laChe('banhXe'),
+      ghiChu: function (P, ts, t) { var v = ts.vong * H.doan(t, 0.05, 0.95); return 'Bánh xe lăn $' + soL(v, 1) + '$ vòng: mỗi vòng xe đi được đúng một chu vi $\\pi d \\approx ' + soL(PI * ts.d, 0) + '$ mm. Quãng đường $\\approx ' + soL(v * PI * ts.d / 1000, 2) + '$ m.'; } },
     { id: 'quet', nhan: 'Quét hình quạt', thoiGian: 5000, hien: laChe('quat'),
-      ghiChu: function (P, ts, t) { var e = H.em(H.doan(t, 0.05, 0.9)), n = ts.n * e; return 'Quạt $' + soL(n, 0) + '^\\circ$ có diện tích $\\pi R^2 \\cdot \\dfrac{' + soL(n, 0) + '}{360} \\approx ' + soL(Math.PI * ts.R * ts.R * n / 360) + '\\text{ cm}^2$.'; } },
+      ghiChu: function (P, ts, t) { var e = H.em(H.doan(t, 0.05, 0.9)), n = ts.n * e; return 'Quạt $' + soL(n, 0) + '^\\circ$ có diện tích $\\pi R^2 \\cdot \\dfrac{' + soL(n, 0) + '}{360} \\approx ' + soL(PI * ts.R * ts.R * n / 360) + '\\text{ cm}^2$.'; } },
+    { id: 'latQuat', nhan: 'Hình quạt là "tam giác cong"', thoiGian: 7000, hien: laChe('quat'),
+      ghiChu: function (P, ts, t) { return t < 0.15 ? 'Cắt hình quạt thành nhiều lát mỏng…' : t < 1 ? 'Dựng các lát đứng cạnh nhau trên một đường thẳng: mỗi lát gần như một tam giác cao $R$…' : 'Đáy các lát ghép lại dài bằng cung $l$, mỗi lát cao $R$ → tổng diện tích như tam giác đáy $l$, cao $R$: <b>$S = \\dfrac{l \\cdot R}{2}$</b>.'; } },
+    { id: 'chiaDo', nhan: 'Tính góc của hình quạt', thoiGian: 4500, hien: laChe('bieuDo'),
+      ghiChu: function (P, ts, t) { return 'Hình quạt biểu thị $' + ts.pt + '\\%$ ứng với cung $' + ts.pt + '\\% \\cdot 360^\\circ =$ <b>$' + soL(ts.pt * 3.6, 1) + '^\\circ$</b>.'; } },
+    { id: 'chay', nhan: 'Cho đồng hồ chạy', thoiGian: function (P, ts) { return 2000 + ts.phut * 8; }, hien: laChe('dongHo'),
+      ghiChu: function (P, ts, t) { return 'Đồng hồ chạy từ 12 giờ đến ' + chuGio(ts.phut * H.doan(t, 0.05, 0.95)) + '.'; } },
     { id: 'khoet', nhan: 'Khoét hình tròn nhỏ', thoiGian: 4500, hien: laChe('vanh'),
       ghiChu: function (P, ts, t) { return t < 0.45 ? 'Hình tròn lớn có diện tích $\\pi R^2$…' : 'Khoét bỏ hình tròn nhỏ (diện tích $\\pi r^2$), phần còn lại là hình vành khuyên: <b>$S = \\pi R^2 - \\pi r^2$</b>.'; } },
+    { id: 'duoiVanh', nhan: 'Cắt và duỗi thành hình thang', thoiGian: 6000, hien: laChe('vanh'),
+      ghiChu: function (P, ts, t) { var r = Math.min(ts.r, ts.R - 0.5); return t < 1 ? 'Cắt vành khuyên theo một bán kính rồi duỗi thẳng…' : 'Được (gần đúng) hình thang: hai đáy $2\\pi R$ và $2\\pi r$, chiều cao $R - r$. Diện tích $\\dfrac{(2\\pi R + 2\\pi r)(R - r)}{2} =$ <b>$\\pi(R^2 - r^2)$</b> $\\approx ' + soL(PI * (ts.R * ts.R - r * r)) + '$ cm$^2$.'; } },
+    { id: 'gat', nhan: 'Cần gạt nước hoạt động', thoiGian: 6000, hien: laChe('quatKhuyen'),
+      ghiChu: function (P, ts) { return 'Thanh cao su gắn ở đoạn từ $r$ đến $R$ trên tay gạt; tay gạt quay $' + ts.n + '^\\circ$ → phần kính được lau là <b>quạt khuyên</b>.'; } },
   ],
 
   ve: function (g, P, ts) {
-    var R = ts.R, n = ts.n * Math.PI / 180, A = diemDT(O0, R, 0);
-    if (ts.che === 'cung') {
-      var td = g.hoat('duoi');
+    var R = ts.R, n = ts.n * PI / 180, A = diemDT(O0, R, 0), che = ts.che;
+    if (che === 'tron') {
+      var tc = g.hoat('chuNhat'), N = 16, a = 2 * PI / N;
+      g.duongTron(O0, R, { rong: 2, mau: g.bat('chuVi') ? '#1D4ED8' : '#94A3B8', to: '#93C5FD', doMoTo: tc !== null ? 0.08 : g.bat('hinhTron') ? 0.4 : 0.15 });
+      if (tc !== null) {
+        var wL = 2 * PI * R / N, yb = -R - 1.4 - R, x0 = -PI * R / 2;
+        for (var k = 0; k < N; k++) {
+          var e = H.em(H.doan(tc, 0.05 + k * 0.025, 0.55 + k * 0.025)), giua = a * k + a / 2, b0 = giua - PI / 2;
+          var chan = k % 2 === 0, Tc = chan ? [x0 + wL / 2 * k + wL / 2, yb] : [x0 + wL / 2 * (k + 1), yb + R], b1 = chan ? 0 : PI;
+          var T = H.lerp(O0, Tc, e), b = b0 + gocGan(b0, b1) * e;
+          g.daGiac(latQuat(T, b, R, a, 6), { to: k % 2 ? '#60A5FA' : '#FBBF24', doMoTo: 0.75, mauNet: '#334155', rong: 1 });
+        }
+        if (tc >= 1) { g.nhanDo([x0, yb - 0.1], [x0 + PI * R, yb - 0.1], 'πR ≈ ' + so(PI * R), { mau: '#1D4ED8', benTrai: false }); g.nhanDo([x0 + PI * R + 0.15, yb], [x0 + PI * R + 0.15, yb + R], 'R', { mau: '#B45309', benTrai: false }); }
+      }
+      g.nhanDo(O0, A, 'R = ' + so(R), { benTrai: false });
+      if (g.bat('chuVi')) g.chu(diemDT(O0, R + 0.6, PI * 0.75), 'C = 2πR ≈ ' + so(2 * PI * R), { mau: '#1D4ED8' });
+      if (g.bat('hinhTron')) g.chu([0, -R * 0.45], 'S = πR² ≈ ' + so(PI * R * R), { mau: '#334155' });
+    } else if (che === 'cung') {
+      var td = g.hoat('duoi'), tm = g.hoat('motDo');
       g.duongTron(O0, R, { rong: 2, mau: '#94A3B8', to: '#93C5FD', doMoTo: 0.12 });
-      if (g.bat('chuVi')) { g.duongTron(O0, R, { sang: 'chuVi', rongSang: 7, to: false }); g.chu(diemDT(O0, R + 0.55, -2.4), 'C = 2πR ≈ ' + so(2 * Math.PI * R) + ' cm', { mau: '#1D4ED8' }); }
-      g.doan(O0, A, { rong: 2 }); g.doan(O0, diemDT(O0, R, n), { rong: 2 });
-      g.goc(A, O0, diemDT(O0, R, n), { mau: MQ, r: 30, nhan: so(ts.n, 0) + '°', lon: ts.n > 180, vuong: false });
-      if (td !== null) {
-        var e = H.em(H.doan(td, 0.05, 0.9)), l = R * n, y = -R - 1.3, ds = [];
-        for (var i = 0; i <= 60; i++) { var s = i / 60, cu = diemDT(O0, R, n * s), moi = [-l / 2 + l * s, y]; ds.push(H.lerp(cu, moi, e)); }
-        g.duong(ds, { mau: MC, rong: 6 });
-        if (td >= 1) g.nhanDo([-l / 2, y], [l / 2, y], 'l ≈ ' + so(l) + ' cm', { mau: MC, benTrai: false });
-      } else veCung(g, O0, R, 0, n, g.bat('cung') ? { sang: 'cung', rongSang: 6 } : { mau: MC, rong: 4 });
+      if (g.bat('chuVi')) { g.duongTron(O0, R, { sang: 'chuVi', rongSang: 7, to: false }); g.chu(diemDT(O0, R + 0.55, -2.4), 'C = 2πR ≈ ' + so(2 * PI * R) + ' cm', { mau: '#1D4ED8' }); }
+      g.doan(O0, A, { rong: 2 });
+      if (tm !== null) {
+        var vach = ''; for (var dd = 0; dd < 360; dd += 5) { var p1 = diemDT(O0, R, dd * PI / 180), p2 = diemDT(O0, R - (dd % 30 ? 0.12 : 0.28), dd * PI / 180); vach += 'M' + g.X(p1).toFixed(1) + ' ' + g.Y(p1).toFixed(1) + 'L' + g.X(p2).toFixed(1) + ' ' + g.Y(p2).toFixed(1); }
+        g.raw('<path d="' + vach + '" stroke="#475569" stroke-width="1" fill="none"/>');
+        if (tm < 0.3) { veCung(g, O0, R, 0, PI / 180 * 6, { mau: MC, rong: 7 }); g.chu(diemDT(O0, R + 0.7, PI / 180 * 3), '1° ↔ πR/180', { mau: MC }); }
+        else { var kd = Math.round(ts.n * H.em(H.doan(tm, 0.3, 0.95))); if (kd > 0) veCung(g, O0, R, 0, kd * PI / 180, { mau: MC, rong: 5 }); g.doan(O0, diemDT(O0, R, kd * PI / 180), { rong: 2 }); g.chu(diemDT(O0, R + 0.75, kd * PI / 360), kd + ' × πR/180', { mau: MC }); }
+      } else {
+        g.doan(O0, diemDT(O0, R, n), { rong: 2 });
+        g.goc(A, O0, diemDT(O0, R, n), { mau: MQ, r: 30, nhan: so(ts.n, 0) + '°', lon: ts.n > 180, vuong: false });
+        if (td !== null) {
+          var ee = H.em(H.doan(td, 0.05, 0.9)), l = R * n, y = -R - 1.3, ds = [];
+          for (var i = 0; i <= 60; i++) { var s2 = i / 60, cu = diemDT(O0, R, n * s2), moi = [-l / 2 + l * s2, y]; ds.push(H.lerp(cu, moi, ee)); }
+          g.duong(ds, { mau: MC, rong: 6 });
+          if (td >= 1) g.nhanDo([-l / 2, y], [l / 2, y], 'l ≈ ' + so(l) + ' cm', { mau: MC, benTrai: false });
+        } else veCung(g, O0, R, 0, n, g.bat('cung') ? { sang: 'cung', rongSang: 6 } : { mau: MC, rong: 4 });
+      }
       g.nhanDo(O0, A, 'R = ' + so(R), { benTrai: false });
-    } else if (ts.che === 'quat') {
-      var tq = g.hoat('quet'), m = tq !== null ? n * H.em(H.doan(tq, 0.05, 0.9)) : n;
+    } else if (che === 'banhXe') {
+      var tl = g.hoat('lan'), vMax = ts.vong, th = 2 * PI * vMax * (tl !== null ? H.doan(tl, 0.05, 0.95) : 0), dai = 2 * PI * vMax * R_BX;
+      g.doan([-1.2, -R_BX], [dai + 1.5, -R_BX], { mau: '#78350F', rong: 3 });
+      for (var vv = 0; vv <= Math.floor(vMax + 1e-9); vv++) { var xv = 2 * PI * R_BX * vv; g.doan([xv, -R_BX - 0.15], [xv, -R_BX + 0.15], { mau: '#78350F', rong: 2 }); g.chu([xv, -R_BX - 0.55], vv + ' vòng', { mau: '#78350F', nho: true, so: false }); }
+      var cx = th * R_BX, ct = [cx, 0], vet = [];
+      for (var q = 0; q <= 120; q++) { var tt = th * q / 120; vet.push([tt * R_BX - R_BX * Math.sin(tt), -R_BX * Math.cos(tt)]); }
+      if (tl === null) { var het = []; for (var q2 = 0; q2 <= 200; q2++) { var t2 = 2 * PI * vMax * q2 / 200; het.push([t2 * R_BX - R_BX * Math.sin(t2), -R_BX * Math.cos(t2)]); } g.duong(het, { mau: '#E0342F', rong: 1.5, dut: '5 4' }); }
+      else g.duong(vet, { mau: '#E0342F', rong: 2.5 });
+      g.duongTron(ct, R_BX, { to: '#CBD5E1', doMoTo: 0.35, mau: '#1F2937', rong: 5 });
+      for (var nan = 0; nan < 8; nan++) g.doan(ct, diemDT(ct, R_BX, nan * PI / 4 - th), { mau: '#64748B', rong: 1.5 });
+      g.diem(diemDT(ct, R_BX, -PI / 2 - th), '', { r: 6, mau: '#E0342F' });
+      g.doan([0, -R_BX - 1.05], [cx, -R_BX - 1.05], { mau: '#1D4ED8', rong: 3 });
+      g.chu([cx / 2, -R_BX - 1.4], '≈ ' + so(th / (2 * PI) * PI * ts.d / 1000, 2) + ' m', { mau: '#1D4ED8' });
+      g.chu([0, R_BX + 0.5], 'd = ' + ts.d + ' mm', { mau: '#1F2937' });
+      return;
+    } else if (che === 'quat') {
+      var tq = g.hoat('quet'), tlq = g.hoat('latQuat'), m = tq !== null ? n * H.em(H.doan(tq, 0.05, 0.9)) : n;
       g.duongTron(O0, R, { rong: 2, mau: g.bat('hinhTron') ? '#475569' : '#94A3B8', to: '#94A3B8', doMoTo: g.bat('hinhTron') ? 0.25 : 0.08 });
-      if (m > 0.001) g.quat(O0, R, 0, m, { to: MQ, doMoTo: g.bat('quat') ? 0.65 : 0.45, mau: '#B45309', rong: g.bat('quat') ? 3.5 : 2 });
+      if (tlq !== null) {
+        var NL = Math.max(4, Math.min(18, Math.round(ts.n / 15))), aL = n / NL, wl = R * aL, ybq = -R - 1.2 - R, xq = -R * n / 2;
+        g.quat(O0, R, 0, n, { to: MQ, doMoTo: 0.12, mau: '#B45309', rong: 1 });
+        for (var k2 = 0; k2 < NL; k2++) {
+          var e2 = H.em(H.doan(tlq, 0.05 + k2 * 0.4 / NL, 0.55 + k2 * 0.4 / NL)), gi = aL * k2 + aL / 2, bb0 = gi - PI / 2;
+          var T2 = H.lerp(O0, [xq + wl * k2 + wl / 2, ybq], e2), bb = bb0 + gocGan(bb0, 0) * e2;
+          g.daGiac(latQuat(T2, bb, R, aL, 6), { to: k2 % 2 ? '#FDBA74' : '#FBBF24', doMoTo: 0.8, mauNet: '#B45309', rong: 1 });
+        }
+        if (tlq >= 1) {
+          var L = R * n, chanT = [xq, ybq + R], chanP = [xq + L, ybq + R];
+          for (var k3 = 0; k3 < NL; k3++) g.doan([xq + wl * k3 + wl / 2, ybq], [xq + wl * k3 + wl / 2, ybq + R], { mau: '#92400E', rong: 1, dut: '3 3' });
+          g.nhanDo([xq, ybq + R + 0.15], [xq + L, ybq + R + 0.15], 'l ≈ ' + so(L), { mau: MC });
+          g.nhanDo([xq - 0.2, ybq], [xq - 0.2, ybq + R], 'R', { mau: '#1D4ED8' });
+          g.daGiac([[xq + L / 2, ybq - R - 0.3], [xq, ybq - 0.3], [xq + L, ybq - 0.3]], { to: '#FBBF24', doMoTo: 0.35, mauNet: '#B45309', rong: 1.5, dut: '6 4' });
+          g.chu([xq + L / 2, ybq - R - 0.65], 'tam giác đáy l, cao R: cùng diện tích', { mau: '#92400E', nho: true });
+          void chanT; void chanP;
+        }
+      } else if (m > 0.001) g.quat(O0, R, 0, m, { to: MQ, doMoTo: g.bat('quat') ? 0.65 : 0.45, mau: '#B45309', rong: g.bat('quat') ? 3.5 : 2 });
       g.nhanDo(O0, A, 'R = ' + so(R), { benTrai: false });
-      g.chu(diemDT(O0, R * 0.55, m / 2), so(m * 180 / Math.PI, 0) + '°', { mau: '#92400E' });
-    } else {
-      var r = Math.min(ts.r, R - 0.5), tk = g.hoat('khoet');
-      if (tk !== null) {
+      if (tlq === null) g.chu(diemDT(O0, R * 0.55, m / 2), so(m * 180 / PI, 0) + '°', { mau: '#92400E' });
+    } else if (che === 'bieuDo') {
+      var Rb = 3, tb = g.hoat('chiaDo'), goc = ts.pt * 3.6 * PI / 180, gHien = tb !== null ? goc * H.em(H.doan(tb, 0.05, 0.85)) : goc, bd = PI / 2;
+      g.duongTron(O0, Rb, { to: '#E2E8F0', doMoTo: 0.8, mau: '#475569', rong: 2 });
+      if (gHien > 0.001) g.quat(O0, Rb, bd - gHien, bd, { to: '#06B6D4', doMoTo: 0.75, mau: '#0E7490', rong: 2 });
+      g.doan(O0, diemDT(O0, Rb, bd), { mau: '#0E7490', rong: 2 }); g.doan(O0, diemDT(O0, Rb, bd - gHien), { mau: '#0E7490', rong: 2 });
+      g.chu(diemDT(O0, Rb * 0.55, bd - gHien / 2), so(ts.pt * gHien / goc, 0) + '%', { mau: '#0F172A' });
+      if (ts.pt < 100) g.chu(diemDT(O0, Rb * 0.55, bd - goc - (2 * PI - goc) / 2), (100 - ts.pt) + '%', { mau: '#475569' });
+      g.chu(diemDT(O0, Rb + 0.65, bd - gHien / 2), so(gHien * 180 / PI, 1) + '°', { mau: '#0E7490' });
+    } else if (che === 'dongHo') {
+      var tdh = g.hoat('chay'), ph = tdh !== null ? ts.phut * H.doan(tdh, 0.05, 0.95) : ts.phut, gp = ph * 6, gg = ph * 0.5;
+      g.duongTron(O0, R_DH, { to: '#FFFBEB', doMoTo: 1, mau: '#78350F', rong: 5 });
+      for (var h = 1; h <= 12; h++) { var ah = huongDH(h * 30); g.doan(diemDT(O0, R_DH * 0.9, ah), diemDT(O0, R_DH, ah), { mau: '#78350F', rong: 2.5 }); g.chu(diemDT(O0, R_DH * 0.76, ah), String(h), { mau: '#1F2937', so: false }); }
+      if (g.bat('kimGio') && gg > 0.01) g.quat(O0, KIM_GIO, huongDH(gg), huongDH(0), { to: MQ, doMoTo: 0.45, mau: '#B45309', rong: 1.5 });
+      if (g.bat('kimPhut') && gp > 0.01) { var conLai = gp % 360, du = Math.floor(gp / 360); if (du >= 1) g.duongTron(O0, KIM_PHUT, { mau: MC, rong: 2 + Math.min(du, 6), to: false }); if (conLai > 0.01) veCung(g, O0, KIM_PHUT, huongDH(conLai), huongDH(0), { mau: MC, rong: 5 }); }
+      g.doan(O0, diemDT(O0, KIM_GIO, huongDH(gg)), { mau: '#111827', rong: 7 });
+      g.doan(O0, diemDT(O0, KIM_PHUT, huongDH(gp)), { mau: '#111827', rong: 4 });
+      g.diem(O0, '', { r: 6, mau: '#111827' });
+      g.chu([0, -R_DH - 0.6], chuGio(ph), { mau: '#78350F', so: false });
+      return;
+    } else if (che === 'vanh') {
+      var r = Math.min(ts.r, R - 0.5), tk = g.hoat('khoet'), tv = g.hoat('duoiVanh');
+      if (tv !== null) {
+        var ev = H.em(H.doan(tv, 0.08, 0.9)), cyb = -R - 1.4 - (R - r), ngoai = [], trong = [], NS = 90;
+        for (var iv = 0; iv <= NS; iv++) {
+          var thv = 2 * PI * iv / NS;
+          ngoai.push(H.lerp(diemDT(O0, R, -PI / 2 + thv), [(iv / NS - 0.5) * 2 * PI * R, cyb], ev));
+          trong.push(H.lerp(diemDT(O0, r, -PI / 2 + thv), [(iv / NS - 0.5) * 2 * PI * r, cyb + (R - r)], ev));
+        }
+        g.duongTron(O0, R, { mau: '#94A3B8', rong: 1, dut: '4 4' }); g.duongTron(O0, r, { mau: '#94A3B8', rong: 1, dut: '4 4' });
+        g.daGiac(ngoai.concat(trong.reverse()), { to: MV, doMoTo: 0.55, mauNet: '#0F766E', rong: 2 });
+        if (tv >= 1) { g.nhanDo([-PI * R, cyb - 0.1], [PI * R, cyb - 0.1], '2πR ≈ ' + so(2 * PI * R), { mau: '#0F766E', benTrai: false }); g.nhanDo([-PI * r, cyb + R - r + 0.1], [PI * r, cyb + R - r + 0.1], '2πr ≈ ' + so(2 * PI * r), { mau: '#1E6FE0' }); }
+      } else if (tk !== null) {
         g.duongTron(O0, R, { to: MV, doMoTo: 0.45, mau: '#0F766E', rong: 2.5 });
-        var e2 = H.em(H.doan(tk, 0.45, 0.9));
-        if (tk > 0.45) { g.duongTron(O0, r, { to: '#FFFFFF', doMoTo: e2, mau: '#0F766E', rong: 2.5 }); g.duongTron(H.cong(O0, [R + r + 0.8, 0]), r, { to: MV, doMoTo: 0.45 * (1 - e2) + 0.2, mau: '#0F766E', rong: 2, dut: '5 4' }); }
+        var e3 = H.em(H.doan(tk, 0.45, 0.9));
+        if (tk > 0.45) { g.duongTron(O0, r, { to: '#FFFFFF', doMoTo: e3, mau: '#0F766E', rong: 2.5 }); g.duongTron(H.cong(O0, [R + r + 0.8, 0]), r, { to: MV, doMoTo: 0.45 * (1 - e3) + 0.2, mau: '#0F766E', rong: 2, dut: '5 4' }); }
       } else {
         vanh(g, R, r, { to: MV, doMo: g.bat('vanh') ? 0.6 : 0.4 });
         g.duongTron(O0, R, { rong: 2.5, mau: '#0F766E' }); g.duongTron(O0, r, { rong: 2.5, mau: '#0F766E' });
       }
-      g.doan(O0, diemDT(O0, R, 0.5), { rong: 2, mau: '#B45309' }); g.doan(O0, diemDT(O0, r, 2.4), { rong: 2, mau: '#1E6FE0' });
-      g.chu(diemDT(O0, R * 0.8, 0.5), 'R', { nghieng: true, mau: '#B45309' }); g.chu(diemDT(O0, r * 0.6, 2.4), 'r', { nghieng: true, mau: '#1E6FE0' });
+      if (tv === null) { g.doan(O0, diemDT(O0, R, 0.5), { rong: 2, mau: '#B45309' }); g.doan(O0, diemDT(O0, r, 2.4), { rong: 2, mau: '#1E6FE0' });
+        g.chu(diemDT(O0, R * 0.8, 0.5), 'R', { nghieng: true, mau: '#B45309' }); g.chu(diemDT(O0, r * 0.6, 2.4), 'r', { nghieng: true, mau: '#1E6FE0' }); }
+    } else if (che === 'quatKhuyen') {
+      var rq = Math.min(ts.r, R - 0.5), tg = g.hoat('gat'), a0q = PI / 2 - n / 2, a1q = PI / 2 + n / 2, daQuet = n, tay = null;
+      if (tg !== null) { var pha = H.doan(tg, 0.05, 0.95), song = (1 - Math.cos(pha * 2 * PI * 2)) / 2; tay = a0q + n * song; daQuet = pha < 0.25 ? n * song : n; }
+      g.duongTron(O0, R, { mau: '#CBD5E1', rong: 1, dut: '4 4' }); g.duongTron(O0, rq, { mau: '#CBD5E1', rong: 1, dut: '4 4' });
+      var vung = []; for (var iq = 0; iq <= 40; iq++) vung.push(diemDT(O0, R, a0q + daQuet * iq / 40)); for (var iq2 = 40; iq2 >= 0; iq2--) vung.push(diemDT(O0, rq, a0q + daQuet * iq2 / 40));
+      if (daQuet > 0.001) g.daGiac(vung, { to: '#7C3AED', doMoTo: g.bat('quatKh') ? 0.55 : 0.35, mauNet: '#5B21B6', rong: g.bat('quatKh') ? 3 : 2 });
+      g.doan(O0, diemDT(O0, R, a0q), { mau: '#475569', rong: 1.5, dut: '5 4' }); g.doan(O0, diemDT(O0, R, a1q), { mau: '#475569', rong: 1.5, dut: '5 4' });
+      if (tay !== null) { g.doan(O0, diemDT(O0, R, tay), { mau: '#1F2937', rong: 4 }); g.doan(diemDT(O0, rq, tay), diemDT(O0, R, tay), { mau: '#111827', rong: 8 }); }
+      g.goc(diemDT(O0, R, a0q), O0, diemDT(O0, R, a1q), { mau: '#B45309', r: 24, nhan: so(ts.n, 0) + '°', lon: ts.n > 180, vuong: false });
+      g.chu(diemDT(O0, R + 0.4, a1q + 0.05), 'R', { nghieng: true, mau: '#B45309' }); g.chu(diemDT(O0, rq + 0.35, a1q + 0.12), 'r', { nghieng: true, mau: '#1E6FE0' });
+    } else if (che === 'phiTieu') {
+      var kBia = 0.1;
+      for (var vb = VONG_BIA.length - 1; vb >= 0; vb--) { var vg = VONG_BIA[vb], dang = vg[0] === ts.vt && g.bat('vongBia'); g.duongTron(O0, vg[2] * kBia, { to: dang ? '#16A34A' : MAU_BIA[vb], doMoTo: dang ? 0.75 : 0.85, mau: '#FFFFFF', rong: 2 }); }
+      VONG_BIA.forEach(function (vg) { g.chu([-(vg[1] + vg[2]) / 2 * kBia, 0], String(vg[0]), { mau: vg[0] >= 8 ? '#FFFFFF' : '#0F172A', nho: true, so: false }); });
+      var dauX = ''; phiTieu.forEach(function (pt) { var X = g.X([pt[0] * kBia, 0]), Y = g.Y([0, pt[1] * kBia]); dauX += 'M' + (X - 3).toFixed(1) + ' ' + (Y - 3).toFixed(1) + 'l6 6M' + (X + 3).toFixed(1) + ' ' + (Y - 3).toFixed(1) + 'l-6 6'; });
+      if (dauX) g.raw('<path d="' + dauX + '" stroke="#DC2626" stroke-width="2" fill="none"/>');
+      g.chu([0, -3.5], 'Bia bán kính 30 cm (vẽ thu nhỏ)', { mau: '#475569', nho: true, so: false });
+      return;
+    } else if (che === 'nguoc') {
+      var Rn = 3, nn = bai.n * PI / 180, xem = g.bat('dapAn'), b = bai;
+      g.duongTron(O0, Rn, { rong: 2, mau: '#94A3B8', to: '#93C5FD', doMoTo: 0.1 });
+      if (b.dang === 'timN') { veCung(g, O0, Rn, 0, nn, { mau: MC, rong: 5 }); g.doan(O0, diemDT(O0, Rn, nn), { rong: 2 }); g.chu(diemDT(O0, Rn + 0.6, nn / 2), 'l = ' + (b.R * b.n / 180 % 1 ? soL(b.R * b.n / 180, 2) : b.R * b.n / 180) + 'π', { mau: MC, so: false }); g.goc(diemDT(O0, Rn, 0), O0, diemDT(O0, Rn, nn), { mau: MQ, r: 28, nhan: xem ? b.n + '°' : 'n = ?', lon: b.n > 180, vuong: false }); g.nhanDo(O0, diemDT(O0, Rn, 0), 'R = ' + b.R, { benTrai: false }); }
+      else { g.quat(O0, Rn, 0, nn, { to: MQ, doMoTo: 0.5, mau: '#B45309', rong: 2 }); g.goc(diemDT(O0, Rn, 0), O0, diemDT(O0, Rn, nn), { mau: '#92400E', r: 28, nhan: b.n + '°', lon: b.n > 180, vuong: false }); g.nhanDo(O0, diemDT(O0, Rn, 0), xem ? 'R = ' + b.R : 'R = ?', { benTrai: false, so: false }); }
     }
     g.diem(O0, 'O', { r: 4, huong: [-0.8, -0.9] });
   },
   congThuc: function (P, ts, C) {
     var R = ts.R, r = Math.min(ts.r, R - 0.5);
-    if (ts.che === 'cung') return [{ id: 'cung', ten: 'Độ dài cung n°', bt: '$' + C.m('cung', 'l = \\dfrac{\\pi R n}{180}') + ' \\approx \\mathbf{' + soL(Math.PI * R * ts.n / 180) + '}\\text{ cm}$' }, { id: 'chuVi', ten: 'Độ dài đường tròn', bt: '$' + C.m('chuVi', 'C = 2\\pi R') + ' \\approx ' + soL(2 * Math.PI * R) + '\\text{ cm}$' }];
-    if (ts.che === 'quat') return [{ id: 'quat', ten: 'Diện tích hình quạt', bt: '$' + C.m('quat', 'S = \\dfrac{\\pi R^2 n}{360}') + ' \\approx \\mathbf{' + soL(Math.PI * R * R * ts.n / 360) + '}\\text{ cm}^2$' }, { id: 'hinhTron', ten: 'Diện tích hình tròn', bt: '$' + C.m('hinhTron', 'S = \\pi R^2') + ' \\approx ' + soL(Math.PI * R * R) + '\\text{ cm}^2$' }];
-    return [{ id: 'vanh', ten: 'Diện tích hình vành khuyên', bt: '$' + C.m('vanh', 'S = \\pi(R^2 - r^2)') + ' \\approx \\mathbf{' + soL(Math.PI * (R * R - r * r)) + '}\\text{ cm}^2$' }];
+    switch (ts.che) {
+      case 'tron': return [{ id: 'chuVi', ten: 'Độ dài đường tròn', bt: '$' + C.m('chuVi', 'C = 2\\pi R = \\pi d') + ' \\approx ' + soL(2 * PI * R) + '\\text{ cm}$' }, { id: 'hinhTron', ten: 'Diện tích hình tròn', bt: '$' + C.m('hinhTron', 'S = \\pi R^2') + ' \\approx ' + soL(PI * R * R) + '\\text{ cm}^2$' }];
+      case 'cung': return [{ id: 'cung', ten: 'Độ dài cung n°', bt: '$' + C.m('cung', 'l = \\dfrac{\\pi R n}{180}') + ' \\approx \\mathbf{' + soL(PI * R * ts.n / 180) + '}\\text{ cm}$' }, { id: 'chuVi', ten: 'Độ dài đường tròn', bt: '$' + C.m('chuVi', 'C = 2\\pi R') + ' \\approx ' + soL(2 * PI * R) + '\\text{ cm}$' }];
+      case 'banhXe': return [{ ten: 'Quãng đường bánh xe lăn', bt: '$s = k \\cdot \\pi d = ' + soL(ts.vong, 1) + ' \\cdot \\pi \\cdot ' + ts.d + ' \\approx \\mathbf{' + soL(ts.vong * PI * ts.d / 1000, 2) + '}\\text{ m}$' }];
+      case 'quat': return [{ id: 'quat', ten: 'Diện tích hình quạt', bt: '$' + C.m('quat', 'S = \\dfrac{\\pi R^2 n}{360} = \\dfrac{l \\cdot R}{2}') + ' \\approx \\mathbf{' + soL(PI * R * R * ts.n / 360) + '}\\text{ cm}^2$' }, { id: 'hinhTron', ten: 'Diện tích hình tròn', bt: '$' + C.m('hinhTron', 'S = \\pi R^2') + ' \\approx ' + soL(PI * R * R) + '\\text{ cm}^2$' }];
+      case 'bieuDo': return [{ ten: 'Số đo cung của hình quạt', bt: '$n = ' + ts.pt + '\\% \\cdot 360^\\circ = \\mathbf{' + soL(ts.pt * 3.6, 1) + '^\\circ}$' }];
+      case 'dongHo': return [{ id: 'kimPhut', ten: 'Cung đầu kim phút vạch', bt: '$' + C.m('kimPhut', 'l = \\dfrac{n}{180}\\pi R') + ' \\approx ' + soL(ts.phut * 6 / 180 * PI * ts.lp) + '\\text{ cm}$' }, { id: 'kimGio', ten: 'Hình quạt kim giờ quét', bt: '$' + C.m('kimGio', 'S = \\dfrac{n}{360}\\pi R^2') + ' \\approx ' + soL(ts.phut * 0.5 / 360 * PI * ts.lg * ts.lg) + '\\text{ cm}^2$' }];
+      case 'vanh': return [{ id: 'vanh', ten: 'Diện tích hình vành khuyên', bt: '$' + C.m('vanh', 'S = \\pi(R^2 - r^2)') + ' \\approx \\mathbf{' + soL(PI * (R * R - r * r)) + '}\\text{ cm}^2$' }];
+      case 'quatKhuyen': return [{ id: 'quatKh', ten: 'Diện tích quạt khuyên', bt: '$' + C.m('quatKh', 'S = \\dfrac{n}{360}\\pi(R^2 - r^2)') + ' \\approx \\mathbf{' + soL(ts.n / 360 * PI * (R * R - r * r)) + '}\\text{ cm}^2$' }];
+      case 'phiTieu': var bv = VONG_BIA.filter(function (x) { return x[0] === ts.vt; })[0]; return [{ id: 'vongBia', ten: 'Xác suất trúng vòng ' + ts.vt, bt: '$' + C.m('vongBia', 'P = \\dfrac{S_{\\text{vòng}}}{S_{\\text{bia}}}') + ' = ' + phanSo(bv[2] * bv[2] - bv[1] * bv[1], 900) + '$' }];
+      default: return [{ id: 'dapAn', ten: 'Công thức dùng', bt: '$' + C.m('dapAn', bai.dang === 'timN' ? 'n = \\dfrac{180\\,l}{\\pi R}' : bai.dang === 'timR' ? 'R = \\sqrt{\\dfrac{360\\,S}{\\pi n}}' : 'R = \\dfrac{C}{2\\pi}') + '$' }];
+    }
   },
   nhanXet: function (P, ts) {
-    if (ts.che === 'vanh' && ts.r > ts.R - 0.5) return '<span class="sai">Cần $r \\lt R$: đang dùng $r = ' + soL(ts.R - 0.5) + '$.</span>';
-    return 'Với $R = ' + soL(ts.R) + '$ cm' + (ts.che !== 'vanh' ? ', $n = ' + soL(ts.n, 0) + '^\\circ$' : ', $r = ' + soL(ts.r) + '$ cm') + '. Thay đổi thanh trượt để thấy công thức thay đổi.';
+    var R = ts.R;
+    switch (ts.che) {
+      case 'banhXe': return 'Mỗi vòng bánh xe lăn được một chu vi $\\pi d \\approx ' + soL(PI * ts.d, 0) + '$ mm $\\approx ' + soL(PI * ts.d / 1000, 3) + '$ m.' + GACH + '<b>Bài xe đạp:</b> đạp $10$ vòng giò đĩa → bánh quay $33$ vòng → đi được $33 \\cdot \\pi \\cdot ' + ts.d + ' \\approx ' + soL(33 * PI * ts.d / 1000, 1) + '$ m.';
+      case 'bieuDo': return 'Phần $' + ts.pt + '\\%$ ứng với hình quạt có cung $' + soL(ts.pt * 3.6, 1) + '^\\circ$; phần còn lại ($' + (100 - ts.pt) + '\\%$) ứng với $' + soL(360 - ts.pt * 3.6, 1) + '^\\circ$.';
+      case 'dongHo': return 'Lúc <b>' + chuGio(ts.phut) + '</b>: kim phút đã quay $' + soL(ts.phut * 6, 0) + '^\\circ$, kim giờ quay $' + soL(ts.phut * 0.5, 1) + '^\\circ$.' + GACH + 'Bật "Đường đi kim phút", "Phần kim giờ quét" để xem cung và hình quạt.';
+      case 'phiTieu':
+        var tong = phiTieu.length, trung = phiTieu.filter(function (p) { return trongVong(p, ts.vt); }).length, b = VONG_BIA.filter(function (x) { return x[0] === ts.vt; })[0], ly = (b[2] * b[2] - b[1] * b[1]) / 900;
+        return tong ? 'Đã ném <b>' + tong + '</b> phi tiêu, trúng vòng ' + ts.vt + ': <b>' + trung + '</b> lần. Tần suất $\\approx ' + soL(trung / tong, 3) + '$; xác suất lí thuyết $' + phanSo(b[2] * b[2] - b[1] * b[1], 900) + ' \\approx ' + soL(ly, 3) + '$.' + (tong >= 300 ? ' Ném càng nhiều, tần suất càng gần xác suất.' : ' Ném thêm để tần suất gần xác suất hơn.') : 'Bấm <b>Ném phi tiêu</b> (mục Thao tác) để ném ngẫu nhiên lên bia; luôn trúng bia.';
+      case 'nguoc': return '<b>Đề:</b> ' + deTex(bai) + GACH + 'Tự giải, rồi bật <b>Xem lời giải</b> để kiểm tra. Bấm <b>Đề mới</b> để có bài khác.';
+      case 'vanh': if (ts.r > R - 0.5) return '<span class="sai">Cần $r \\lt R$: đang dùng $r = ' + soL(R - 0.5) + '$.</span>'; break;
+      case 'quatKhuyen': if (ts.r > R - 0.5) return '<span class="sai">Cần $r \\lt R$: đang dùng $r = ' + soL(R - 0.5) + '$.</span>'; return 'Cần gạt nước: tay gạt dài $R$, thanh cao su từ $r$ đến $R$, quay $n^\\circ$ → phần kính lau được là quạt khuyên.';
+      case 'tron': return 'Với $R = ' + soL(R) + '$ cm. Chạy hoạt hình để thấy vì sao $S = \\pi R^2$.';
+    }
+    return 'Với $R = ' + soL(R) + '$ cm' + (ts.che !== 'vanh' ? ', $n = ' + soL(ts.n, 0) + '^\\circ$' : ', $r = ' + soL(ts.r) + '$ cm') + '. Thay đổi thanh trượt để thấy công thức thay đổi.';
   },
-  khungNhin: function (P, ts) { var R = ts.R; return ts.che === 'cung' ? [[-Math.max(R, Math.PI * R * ts.n / 360) - 0.5, -R - 2], [R + 0.5, R + 0.5]] : ts.che === 'vanh' ? [[-R, -R], [R + 2 * Math.min(ts.r, R - 0.5) + 1, R]] : [[-R, -R], [R, R]]; },
+  khungNhin: function (P, ts) {
+    var R = ts.R, r = Math.min(ts.r, R - 0.5);
+    switch (ts.che) {
+      case 'tron': return [[-Math.max(R, PI * R / 2) - 0.5, -2 * R - 2.2], [Math.max(R, PI * R / 2) + 1, R + 1]];
+      case 'cung': return [[-Math.max(R, PI * R * ts.n / 360) - 0.5, -R - 2], [R + 0.5, R + 0.8]];
+      case 'banhXe': return [[-1.6, -R_BX - 1.8], [2 * PI * ts.vong * R_BX + 1.8, R_BX + 0.9]];
+      case 'quat': return [[-Math.max(R, R * ts.n * PI / 360) - 0.5, -3 * R - 2], [Math.max(R, R * ts.n * PI / 360) + 0.5, R + 0.5]];
+      case 'bieuDo': return [[-3.8, -3.8], [3.8, 3.8]];
+      case 'dongHo': return [[-R_DH - 0.4, -R_DH - 1], [R_DH + 0.4, R_DH + 0.4]];
+      case 'vanh': return [[-Math.max(R, PI * R), -2 * R - 2], [Math.max(R + 2 * r + 1, PI * R), R]];
+      case 'quatKhuyen': return [[-R - 0.5, -0.6], [R + 0.5, R + 0.8]];
+      case 'phiTieu': return [[-3.2, -3.8], [3.2, 3.2]];
+      default: return [[-3.8, -3.6], [3.8, 3.6]];
+    }
+  },
 });
 </script>
 </body>
